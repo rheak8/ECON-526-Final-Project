@@ -1,0 +1,11 @@
+cma,agency,event_type,start_date,end_date,service_impact,description,source_url
+Ottawa-Gatineau,OC Transpo,line_opening,2025-01-06,,positive,O-Train Lines 2 and 4 open (phased),https://www.octranspo.com/en/news/article/o-train-lines-2-and-4-open-january-6-2025/
+Toronto,TTC,line_opening,2025-12-07,,positive,Line 6 Finch West opens,https://www.ttc.ca/news/2025/December/Line-6-Finch-West-officially-opened-to-customers-December-7
+Toronto,TTC,line_opening,2026-02-08,,positive,Line 5 Eglinton Crosstown opens,https://www.ctvnews.ca/toronto/article/cheering-crowds-mark-opening-of-torontos-long-delayed-eglinton-crosstown-lrt/
+Montreal,REM,line_opening,2025-11-17,,positive,REM Deux-Montagnes branch opens,https://rem.info/en/news/november-17-2025-scheduled-opening-date-deux-montagnes-branch
+Montreal,REM,line_opening,2026-05-18,,positive,REM Anse-a-l'Orme branch scheduled to open (scheduled date; confirm it opened),https://www.pointe-claire.ca/en/municipal-organization/news-and-media/news/opening-of-the-rem-anse-a-lorme-branch-on-may-18-2026
+Montreal,STM,strike,2025-09-22,,partial,"Maintenance workers strike; service only at peak hours and late night (approx. start; end date not confirmed)",https://globalnews.ca/news/11455999/montreal-transit-strike-latest
+Montreal,STM,strike,2025-11-01,2025-11-01,major,"Bus drivers, metro operators and station agents strike day",https://cupe.ca/node/299235
+Montreal,STM,strike,2025-11-15,2025-11-16,major,"Bus drivers, metro operators and station agents strike days",https://cupe.ca/node/299235
+Vancouver,Coast Mountain Bus Co.,job_action,2026-08-17,,none,Unifor uniform ban; no service change,https://unifor111.ca/2026/08/media-release-august-13-2026/
+Regina,Regina Transit,lockout,2026-11-23,,full suspension,City locks out ATU Local 588; routes out of service,https://www.cp24.com/news/canada/2026/11/23/here-for-the-long-haul-regina-transit-workers-on-the-picket-line-after-bargaining-impasse/

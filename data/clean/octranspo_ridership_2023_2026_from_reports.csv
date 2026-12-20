@@ -1,0 +1,24 @@
+period,period_type,bus_otrain_trips_million,notes,source_url
+2024-09,month,7.0,highest month of 2024,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-ridership-increase-in-2024-buying-40-new-diesel-buses/
+2024-10,month,6.7,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-ridership-increase-in-2024-buying-40-new-diesel-buses/
+2024-11,month,6.7,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-ridership-increase-in-2024-buying-40-new-diesel-buses/
+2024-12,month,5.6,down 3% vs Dec 2023,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-ridership-increase-in-2024-buying-40-new-diesel-buses/
+2025-01,month,6.5,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-riders-on-buses-o-train-for-7-straight-months/
+2025-02,month,5.9,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-riders-on-buses-o-train-for-7-straight-months/
+2025-03,month,6.6,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-riders-on-buses-o-train-for-7-straight-months/
+2025-04,month,5.9,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-riders-on-buses-o-train-for-7-straight-months/
+2025-05,month,5.0,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-riders-on-buses-o-train-for-7-straight-months/
+2025-06,month,5.2,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-riders-on-buses-o-train-for-7-straight-months/
+2025-07,month,4.5,CTV correction: not 5.9,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-riders-on-buses-o-train-for-7-straight-months/
+2026-01,month,6.1,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-passengers-for-four-straight-months/
+2026-02,month,5.4,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-passengers-for-four-straight-months/
+2026-03,month,5.9,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-passengers-for-four-straight-months/
+2026-04,month,5.6,,https://www.octranspo.com/en/news/article/recap-june-11-2026-transit-committee/
+2026-05,month,4.7,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-riders-on-buses-o-train-for-7-straight-months/
+2026-06,month,4.8,,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-fewer-riders-on-buses-o-train-for-7-straight-months/
+2026-07,month,4.4,,https://ottawa.ca/en/city-hall/city-news/newsroom/transit-committee-receives-update-fall-service-improvements-and-customer-first-action-plan
+2022,year,50.3,annual total,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-ridership-increase-in-2024-buying-40-new-diesel-buses/
+2023,year,64.2,annual total,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-ridership-increase-in-2024-buying-40-new-diesel-buses/
+2024,year,67.9,annual total,https://www.ctvnews.ca/ottawa/article/oc-transpo-sees-ridership-increase-in-2024-buying-40-new-diesel-buses/
+2025-05..2026-04,rolling_12m,68.7,12 months to April 2026; +0.1% vs prior 12m,https://www.octranspo.com/en/news/article/recap-june-11-2026-transit-committee/
+2025-08..2026-07,rolling_12m,67.9,12 months to July 2026,https://ottawa.ca/en/city-hall/city-news/newsroom/transit-committee-receives-update-fall-service-improvements-and-customer-first-action-plan

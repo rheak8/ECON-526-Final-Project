@@ -1,0 +1,4 @@
+date,geography,measure,value,unit,notes,source_url
+2025-03-31,Canada,federal public service population,357965,persons,TBS statistics as reported,https://www.ctvnews.ca/ottawa/article/size-of-federal-public-service-drops-by-12600-jobs/
+2026-03-31,Canada,federal public service population,345282,persons,TBS statistics as reported; drop of 12683 (3.5%),https://www.ctvnews.ca/ottawa/article/size-of-federal-public-service-drops-by-12600-jobs/
+2026-03-23,Canada,planned FTE cuts over 3 years (departmental plans),15000,FTE,"Approximate (""nearly 15,000""); regional breakdown not retrieved",https://www.ctvnews.ca/ottawa/article/heres-where-15000-federal-public-service-jobs-will-be-cut-over-3-years/

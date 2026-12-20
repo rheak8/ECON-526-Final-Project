@@ -1,0 +1,199 @@
+city,year,population
+Calgary,2017,1453860
+Calgary,2018,1475716
+Calgary,2019,1503295
+Calgary,2020,1528262
+Calgary,2021,1540242
+Calgary,2022,1587723
+Calgary,2023,1680332
+Calgary,2024,1783661
+Calgary,2025,1836012
+Canada,2017,36545075
+Canada,2018,37072620
+Canada,2019,37618495
+Canada,2020,38028638
+Canada,2021,38239864
+Canada,2022,38950132
+Canada,2023,40049088
+Canada,2024,41262329
+Canada,2025,41651653
+Charlottetown,2017,76453
+Charlottetown,2018,78003
+Charlottetown,2019,80008
+Charlottetown,2020,81853
+Charlottetown,2021,83104
+Charlottetown,2022,86395
+Charlottetown,2023,90602
+Charlottetown,2024,94906
+Charlottetown,2025,96516
+Edmonton,2017,1388606
+Edmonton,2018,1412415
+Edmonton,2019,1438636
+Edmonton,2020,1461697
+Edmonton,2021,1472402
+Edmonton,2022,1500864
+Edmonton,2023,1560830
+Edmonton,2024,1641668
+Edmonton,2025,1692385
+Halifax,2017,445326
+Halifax,2018,453010
+Halifax,2019,462737
+Halifax,2020,473565
+Halifax,2021,482144
+Halifax,2022,498222
+Halifax,2023,515453
+Halifax,2024,536372
+Halifax,2025,544834
+Hamilton,2017,779719
+Hamilton,2018,788294
+Hamilton,2019,799626
+Hamilton,2020,811706
+Hamilton,2021,817777
+Hamilton,2022,827480
+Hamilton,2023,843066
+Hamilton,2024,862679
+Hamilton,2025,871143
+Kitchener-Cambridge-Waterloo,2017,553879
+Kitchener-Cambridge-Waterloo,2018,568467
+Kitchener-Cambridge-Waterloo,2019,582884
+Kitchener-Cambridge-Waterloo,2020,595366
+Kitchener-Cambridge-Waterloo,2021,602303
+Kitchener-Cambridge-Waterloo,2022,627929
+Kitchener-Cambridge-Waterloo,2023,664490
+Kitchener-Cambridge-Waterloo,2024,699402
+Kitchener-Cambridge-Waterloo,2025,701568
+London,2017,523022
+London,2018,537014
+London,2019,548743
+London,2020,559067
+London,2021,567539
+London,2022,586473
+London,2023,607654
+London,2024,626875
+London,2025,633002
+Moncton,2017,150156
+Moncton,2018,152020
+Moncton,2019,155078
+Moncton,2020,158135
+Moncton,2021,161376
+Moncton,2022,168356
+Moncton,2023,178208
+Moncton,2024,190477
+Moncton,2025,196143
+Montreal,2017,4193413
+Montreal,2018,4261700
+Montreal,2019,4327976
+Montreal,2020,4356853
+Montreal,2021,4330143
+Montreal,2022,4372296
+Montreal,2023,4465221
+Montreal,2024,4572813
+Montreal,2025,4597837
+Ottawa-Gatineau,2017,1437124
+Ottawa-Gatineau,2018,1466353
+Ottawa-Gatineau,2019,1496791
+Ottawa-Gatineau,2020,1524974
+Ottawa-Gatineau,2021,1540340
+Ottawa-Gatineau,2022,1568982
+Ottawa-Gatineau,2023,1610010
+Ottawa-Gatineau,2024,1661966
+Ottawa-Gatineau,2025,1700014
+Quebec City,2017,817163
+Quebec City,2018,824428
+Quebec City,2019,832966
+Quebec City,2020,840396
+Quebec City,2021,844774
+Quebec City,2022,857697
+Quebec City,2023,875108
+Quebec City,2024,894691
+Quebec City,2025,903607
+Regina,2017,249788
+Regina,2018,253503
+Regina,2019,256646
+Regina,2020,257598
+Regina,2021,257368
+Regina,2022,260689
+Regina,2023,271896
+Regina,2024,285039
+Regina,2025,291187
+Saint John,2017,129658
+Saint John,2018,130432
+Saint John,2019,131349
+Saint John,2020,132226
+Saint John,2021,133140
+Saint John,2022,135443
+Saint John,2023,138854
+Saint John,2024,142905
+Saint John,2025,144543
+Saskatoon,2017,313434
+Saskatoon,2018,318625
+Saskatoon,2019,323519
+Saskatoon,2020,327547
+Saskatoon,2021,328256
+Saskatoon,2022,336168
+Saskatoon,2023,352851
+Saskatoon,2024,369766
+Saskatoon,2025,378475
+St. John's,2017,215534
+St. John's,2018,216404
+St. John's,2019,217821
+St. John's,2020,219282
+St. John's,2021,220052
+St. John's,2022,224707
+St. John's,2023,232536
+St. John's,2024,240428
+St. John's,2025,243478
+Toronto,2017,6202798
+Toronto,2018,6313488
+Toronto,2019,6426293
+Toronto,2020,6491939
+Toronto,2021,6472951
+Toronto,2022,6591642
+Toronto,2023,6840723
+Toronto,2024,7109866
+Toronto,2025,7108874
+Vancouver,2017,2619630
+Vancouver,2018,2663557
+Vancouver,2019,2715494
+Vancouver,2020,2750966
+Vancouver,2021,2771430
+Vancouver,2022,2855205
+Vancouver,2023,2970008
+Vancouver,2024,3081713
+Vancouver,2025,3088036
+Victoria,2017,390727
+Victoria,2018,397109
+Victoria,2019,403868
+Victoria,2020,409898
+Victoria,2021,414596
+Victoria,2022,426033
+Victoria,2023,432684
+Victoria,2024,441961
+Victoria,2025,445090
+Whitehorse,2017,31123
+Whitehorse,2018,31835
+Whitehorse,2019,32498
+Whitehorse,2020,33332
+Whitehorse,2021,34233
+Whitehorse,2022,35213
+Whitehorse,2023,36702
+Whitehorse,2024,38823
+Whitehorse,2025,39584
+Winnipeg,2017,821697
+Winnipeg,2018,835049
+Winnipeg,2019,847015
+Winnipeg,2020,852805
+Winnipeg,2021,860237
+Winnipeg,2022,877045
+Winnipeg,2023,909657
+Winnipeg,2024,940010
+Winnipeg,2025,951758
+Yellowknife,2017,21169
+Yellowknife,2018,21286
+Yellowknife,2019,21491
+Yellowknife,2020,21658
+Yellowknife,2021,21904
+Yellowknife,2022,22165
+Yellowknife,2023,22421
+Yellowknife,2024,23150
+Yellowknife,2025,23826

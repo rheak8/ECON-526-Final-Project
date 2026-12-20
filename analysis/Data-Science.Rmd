@@ -1,0 +1,438 @@
+---
+title: "Data Science Project"
+author: "Rhea Kurshumi 77361483"
+date: "2026-12-18"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+#Read the data files from data/readable/ (one folder up from this file)
+knitr::opts_knit$set(root.dir = "../data/readable")
+```
+
+```{r}
+library(tidyverse)
+#install.packages("quadprog")
+library(quadprog)
+library(lubridate)
+```
+
+```{r}
+#Part I: Preparing the data
+
+#Import relevant data
+transit_data_monthly <- read_csv("1_transit_trips_and_fare_revenue_by_agency_monthly.csv")
+employment <- read_csv("3_employment_by_city_monthly.csv")
+gas <- read_csv("5_gas_prices_by_city_monthly.csv")
+events <- read_csv("7_other_events_that_affect_ridership.csv")
+
+#Check for any NAs (in this case they dont matter so I will leave them)
+transit_data_monthly %>% filter(if_any(everything(), is.na))
+
+#Looking for which agencies have similar riding patterns to Metrolinx
+transit_data_monthly %>%
+  mutate(date = ym(month)) %>%                  
+  filter(date < as.Date("2025-09-01"), agency != "TTC") %>%
+  group_by(agency) %>%
+  mutate(log_trips = log(trips_thousands) - mean(log(trips_thousands))) %>%
+  ggplot(aes(date, log_trips, colour = agency)) +
+  geom_line()
+
+#Dropping Transit systems that are incomplete (they have discontinuities in the data) or have extreme behaviour
+drop_list <- c("Calgary Transit", "STM", "Yellowknife Transit", "TTC",
+               "Codiac Transpo", "STL (Laval)", "Winnipeg Transit",
+               "Trius Transit (PEI)", "Saint John Transit")
+donor_data <- transit_data_monthly %>%
+  filter(!agency %in% drop_list)
+donor_data %>%
+  mutate(date = ym(month)) %>%                  
+  filter(date < as.Date("2025-09-01"),)%>%
+  group_by(agency) %>%
+  mutate(log_trips = log(trips_thousands) - mean(log(trips_thousands))) %>%
+  ggplot(aes(date, log_trips, colour = agency)) +
+    geom_line()
+
+#Check that every agency left has all 45 months (Metrolinx + 8 donors)
+donor_data %>% count(agency)
+
+#Create the analysis variables: a date, log trips, and treatment indicators
+#post = 1 from September 2025 (first month of the bank 4-day rule)
+#treat_post = 1 only for Metrolinx after the mandate
+donor_data <- donor_data %>%
+  mutate(date = ym(month),
+         log_trips = log(trips_thousands),
+         treated = as.integer(agency == "Metrolinx (GTHA)"),
+         post = as.integer(date >= as.Date("2025-09-01")),
+         treat_post = treated * post)
+
+#Turn the events file into city-month flags (strikes, World Cup matches, new transit lines)
+#Job actions are left out because the Vancouver one (uniform ban) didn't change service
+event_flags <- events %>%
+  mutate(date = floor_date(ymd(start_date), "month")) %>%
+  group_by(city, date) %>%
+  summarise(strike = as.integer(any(event_type %in% c("strike", "lockout"))),
+            world_cup = as.integer(any(event_type == "world_cup_match")),
+            line_opening = as.integer(any(event_type == "line_opening")),
+            .groups = "drop")
+
+#Join the flags onto the transit data (months with no event get 0)
+#New lines are permanent, so lines_opened_since counts openings up to that month
+donor_data <- donor_data %>%
+  left_join(event_flags, by = c("city", "date")) %>%
+  mutate(across(c(strike, world_cup, line_opening), ~ replace_na(.x, 0))) %>%
+  group_by(agency) %>%
+  arrange(date, .by_group = TRUE) %>%
+  mutate(lines_opened_since = cumsum(line_opening)) %>%
+  ungroup()
+
+#See which agency-months are flagged
+donor_data %>%
+  filter(strike == 1 | world_cup == 1 | line_opening == 1) %>%
+  select(agency, month, strike, world_cup, line_opening)
+
+#Merge in employment and gas prices by city and month (controls for the regression check)
+donor_data <- donor_data %>%
+  left_join(employment, by = c("city", "month")) %>%
+  left_join(gas, by = c("city", "month"))
+
+#Check which agencies are missing controls (Whitehorse isn't in the LFS or gas price tables)
+donor_data %>%
+  group_by(agency) %>%
+  summarise(missing_employment = sum(is.na(employment_thousands)),
+            missing_gas = sum(is.na(gas_price_cents_per_litre)))
+```
+
+```{r}
+#Part II: Synthetic control
+
+#End the post-period in May 2026 (before the World Cup inflated ridership)
+donor_data <- donor_data %>%
+  filter(date <= as.Date("2026-05-01"))
+
+#Start the pre-period in Jan 2024 (in 2023 GO was still recovering from COVID and grew faster than any donor could match)
+sc_data <- donor_data %>%
+  filter(date >= as.Date("2024-01-01"))
+
+#Reshape to wide: one row per month, one column per agency (log trips)
+sc_wide <- sc_data %>%
+  select(date, agency, log_trips) %>%
+  pivot_wider(names_from = agency, values_from = log_trips) %>%
+  arrange(date)
+
+#Mark which months are before the mandate
+pre <- sc_wide$date < as.Date("2025-09-01")
+sum(pre)   #pre-period months (should be 20)
+sum(!pre)  #post-period months (should be 9)
+
+#Function that finds synthetic control weights
+#It picks weights (all >= 0, adding to 1) so the weighted donors track the treated unit as closely as possible before the mandate
+#Both series are demeaned first, so the synthetic unit has to match GO's ups and downs, not its size
+sc_weights <- function(y_pre, X_pre) {
+  y_pre <- y_pre - mean(y_pre)
+  X_pre <- sweep(X_pre, 2, colMeans(X_pre))
+  J <- ncol(X_pre)
+  D <- 2 * t(X_pre) %*% X_pre + diag(1e-8, J)   #tiny number added so the solver runs smoothly
+  d <- 2 * t(X_pre) %*% y_pre
+  A <- cbind(rep(1, J), diag(J))                  #constraints: weights sum to 1, each weight >= 0
+  w <- solve.QP(D, d, A, c(1, rep(0, J)), meq = 1)$solution
+  w[w < 0] <- 0
+  w / sum(w)
+}
+
+#Treated unit and donor pool
+treated_unit <- "Metrolinx (GTHA)"
+donors <- setdiff(names(sc_wide), c("date", treated_unit))
+
+y <- sc_wide[[treated_unit]]
+X <- as.matrix(sc_wide[, donors])
+
+#Find the weights using only pre-period months
+w <- sc_weights(y[pre], X[pre, ])
+weights_table <- tibble(donor = donors, weight = round(w, 3)) %>%
+  arrange(desc(weight))
+weights_table
+
+#Build synthetic GO: weighted donors, shifted to GO's pre-period level
+synthetic <- as.vector(X %*% w)
+synthetic <- synthetic + (mean(y[pre]) - mean(synthetic[pre]))
+
+sc_results <- tibble(date = sc_wide$date,
+                     actual = y,
+                     synthetic = synthetic,
+                     gap = actual - synthetic,
+                     post = as.integer(!pre))
+
+#Plot actual vs synthetic GO (in millions of trips)
+sc_results %>%
+  ggplot(aes(x = date)) +
+  geom_line(aes(y = exp(actual) / 1000, colour = "GO Transit (actual)")) +
+  geom_line(aes(y = exp(synthetic) / 1000, colour = "Synthetic GO"), linetype = "dashed") +
+  geom_vline(xintercept = as.Date("2025-09-01")) +
+  labs(x = NULL, y = "Trips per month (millions)", colour = NULL,
+       title = "Actual vs synthetic GO Transit")
+
+#Plot the gap (actual minus synthetic) in log points
+sc_results %>%
+  ggplot(aes(date, gap, fill = factor(post))) +
+  geom_col() +
+  geom_hline(yintercept = 0) +
+  geom_vline(xintercept = as.Date("2025-09-01")) +
+  scale_fill_manual(values = c("0" = "grey70", "1" = "steelblue"), labels = c("Pre", "Post")) +
+  labs(x = NULL, y = "Gap (log points)", fill = NULL, title = "Gap between GO and synthetic GO")
+
+#How well does synthetic GO fit before the mandate? (RMSPE = typical size of the gap)
+pre_rmspe <- sqrt(mean(sc_results$gap[pre]^2))
+post_rmspe <- sqrt(mean(sc_results$gap[!pre]^2))
+pre_rmspe
+post_rmspe
+
+#Estimated effect (ATT): the average gap after the mandate
+#Banks-only window (Sep-Dec 2025) and the full post-period (Sep 2025 - May 2026)
+att_table <- sc_results %>%
+  filter(post == 1) %>%
+  mutate(window = if_else(date <= as.Date("2025-12-01"), "Sep-Dec 2025 (banks only)",
+                          "Jan-May 2026 (banks + Ontario public service)")) %>%
+  bind_rows(sc_results %>% filter(post == 1) %>% mutate(window = "All post months (Sep 2025 - May 2026)")) %>%
+  group_by(window) %>%
+  summarise(att_log = mean(gap),
+            att_percent = (exp(att_log) - 1) * 100,
+            extra_trips_thousands = mean(exp(actual) - exp(synthetic)))
+att_table
+```
+
+```{r}
+#Part III: Placebo tests, robustness check and DiD
+
+#Helper: run the whole synthetic control for any treated unit and return the monthly gap
+#wide = data with a date column and one column per agency, pre = TRUE/FALSE for pre-period months
+run_sc <- function(wide, treated, donor_list, pre) {
+  y <- wide[[treated]]
+  X <- as.matrix(wide[, donor_list])
+  w <- sc_weights(y[pre], X[pre, ])
+  synth <- as.vector(X %*% w)
+  synth <- synth + (mean(y[pre]) - mean(synth[pre]))
+  tibble(date = wide$date, gap = y - synth, post = !pre)
+}
+
+#Placebo-in-space Test
+#Pretend each donor got the mandate instead of GO, using the other donors (never GO) to build its synthetic version
+#If GO's gap is not unusual compared with these fake gaps, the effect is not statistically meaningful
+all_units <- c(treated_unit, donors)
+
+placebo_gaps <- map_dfr(all_units, function(u) {
+  run_sc(sc_wide, u, setdiff(donors, u), pre) %>% mutate(unit = u)
+})
+
+#Summarise each unit: fit before (pre RMSPE), gap after (post RMSPE), their ratio, and the average post gap
+placebo_table <- placebo_gaps %>%
+  group_by(unit) %>%
+  summarise(pre_rmspe = sqrt(mean(gap[!post]^2)),
+            post_rmspe = sqrt(mean(gap[post]^2)),
+            ratio = post_rmspe / pre_rmspe,
+            gap_sep_dec_2025 = mean(gap[post & date <= as.Date("2025-12-01")]),
+            gap_all_post = mean(gap[post])) %>%
+  arrange(desc(ratio))
+placebo_table
+
+#Permutation p-values: share of units (GO included) with a result at least as big as GO's
+#With 9 units the smallest possible p-value is 1/9 = 0.11
+go <- placebo_table %>% filter(unit == treated_unit)
+p_ratio <- mean(placebo_table$ratio >= go$ratio)
+p_sep_dec <- mean(abs(placebo_table$gap_sep_dec_2025) >= abs(go$gap_sep_dec_2025))
+p_all_post <- mean(abs(placebo_table$gap_all_post) >= abs(go$gap_all_post))
+c(p_ratio = p_ratio, p_sep_dec = p_sep_dec, p_all_post = p_all_post)
+
+#Plot GO's gap against all the placebo gaps
+placebo_gaps %>%
+  ggplot(aes(date, gap, group = unit)) +
+  geom_line(data = ~ filter(.x, unit != treated_unit), colour = "grey75") +
+  geom_line(data = ~ filter(.x, unit == treated_unit), colour = "steelblue", linewidth = 1) +
+  geom_hline(yintercept = 0) +
+  geom_vline(xintercept = as.Date("2025-09-01")) +
+  labs(x = NULL, y = "Gap (log points)", title = "GO (blue) vs placebo gaps (grey)")
+
+#In-time Placebo
+#Pretend the mandate happened one year early (Sep 2024), using only data before the real mandate
+#If we find a similar "effect" here, GO's fall jump is probably a normal seasonal pattern, not the mandate
+fake_wide <- donor_data %>%
+  filter(date <= as.Date("2025-08-01")) %>%
+  select(date, agency, log_trips) %>%
+  pivot_wider(names_from = agency, values_from = log_trips) %>%
+  arrange(date)
+fake_pre <- fake_wide$date < as.Date("2024-09-01")
+
+fake_gap <- run_sc(fake_wide, treated_unit, donors, fake_pre)
+fake_gap %>%
+  filter(post, date <= as.Date("2024-12-01")) %>%
+  summarise(fake_gap_sep_dec_2024 = mean(gap))
+
+#Robustness Check
+#1) Drop the two tiny agencies (Leduc and Whitehorse)
+small_donors <- setdiff(donors, c("Leduc Transit", "Whitehorse Transit"))
+#2) Start the pre-period in Jan 2023 instead of Jan 2024
+wide_2023 <- donor_data %>%
+  select(date, agency, log_trips) %>%
+  pivot_wider(names_from = agency, values_from = log_trips) %>%
+  arrange(date)
+pre_2023 <- wide_2023$date < as.Date("2025-09-01")
+
+summarise_gap <- function(g, name) {
+  tibble(specification = name,
+         pre_rmspe = sqrt(mean(g$gap[!g$post]^2)),
+         gap_sep_dec_2025 = mean(g$gap[g$post & g$date <= as.Date("2025-12-01")]),
+         gap_all_post = mean(g$gap[g$post]))
+}
+
+robustness_table <- bind_rows(
+  summarise_gap(run_sc(sc_wide, treated_unit, donors, pre), "Main (8 donors, pre from Jan 2024)"),
+  summarise_gap(run_sc(sc_wide, treated_unit, small_donors, pre), "Drop Leduc and Whitehorse"),
+  summarise_gap(run_sc(wide_2023, treated_unit, donors, pre_2023), "Pre-period from Jan 2023")
+)
+robustness_table
+
+#Diff-indiff Regression
+#Same comparison as a regression: log trips on GO x post, with fixed effects
+#Agency x calendar-month fixed effects: each agency has its own seasonal pattern
+#Month (date) fixed effects: shocks that hit every agency in the same month
+did_data <- sc_data %>%
+  mutate(agency_month = paste(agency, month(date)),
+         log_employment = log(employment_thousands),
+         log_gas = log(gas_price_cents_per_litre))
+
+did_basic <- lm(log_trips ~ treat_post + factor(agency) + factor(date), data = did_data)
+did_seasonal <- lm(log_trips ~ treat_post + factor(agency_month) + factor(date), data = did_data)
+did_controls <- lm(log_trips ~ treat_post + log_employment + log_gas + factor(agency_month) + factor(date),
+                   data = did_data)   #Whitehorse drops out here (no employment or gas data)
+
+tibble(model = c("Agency + month FE", "Agency x calendar-month + month FE", "Same + employment and gas controls"),
+       treat_post = c(coef(did_basic)["treat_post"], coef(did_seasonal)["treat_post"], coef(did_controls)["treat_post"]))
+
+#Regular standard errors are not reliable with only ONE treated agency, so use a permutation p-value again:
+#re-run the seasonal regression pretending each donor is the treated one (GO left out)
+did_placebo <- map_dbl(donors, function(u) {
+  d <- did_data %>%
+    filter(agency != treated_unit) %>%
+    mutate(treat_post = as.integer(agency == u & date >= as.Date("2025-09-01")))
+  coef(lm(log_trips ~ treat_post + factor(agency_month) + factor(date), data = d))["treat_post"]
+})
+did_p <- mean(abs(c(did_placebo, coef(did_seasonal)["treat_post"])) >= abs(coef(did_seasonal)["treat_post"]))
+did_p
+```
+
+```{r}
+#Part IV: TTC Robustness Check 
+#Did the mandates also move TTC ridership? Same synthetic control, with TTC as the treated unit
+#TTC was dropped in Part A, so pull it back from the full data and add it to sc_wide
+ttc_wide <- transit_data_monthly %>%
+  filter(agency == "TTC") %>%
+  mutate(date = ym(month), TTC = log(trips_thousands)) %>%
+  select(date, TTC) %>%
+  right_join(sc_wide, by = "date") %>%
+  arrange(date)
+
+#Weights for synthetic TTC (same 8 donors, same pre-period; GO is not a donor)
+w_ttc <- sc_weights(ttc_wide$TTC[pre], as.matrix(ttc_wide[pre, donors]))
+tibble(donor = donors, weight = round(w_ttc, 3)) %>%
+  arrange(desc(weight))
+
+#Build synthetic TTC and plot it against the real TTC
+#Dotted lines = Line 6 Finch West (Dec 2025) and Line 5 Eglinton (Feb 2026) opening
+ttc_results <- run_sc(ttc_wide, "TTC", donors, pre) %>%
+  mutate(actual = ttc_wide$TTC, synthetic = actual - gap)
+
+ttc_results %>%
+  ggplot(aes(x = date)) +
+  geom_line(aes(y = exp(actual) / 1000, colour = "TTC (actual)")) +
+  geom_line(aes(y = exp(synthetic) / 1000, colour = "Synthetic TTC"), linetype = "dashed") +
+  geom_vline(xintercept = as.Date("2025-09-01")) +
+  geom_vline(xintercept = as.Date(c("2025-12-01", "2026-02-01")), linetype = "dotted") +
+  labs(x = NULL, y = "Trips per month (millions)", colour = NULL,
+       title = "Actual vs synthetic TTC")
+
+#Gap estimate: Sep-Nov 2025 is the clean window (banks only, before the new lines opened)
+ttc_results %>%
+  filter(post) %>%
+  mutate(window = if_else(date <= as.Date("2025-11-01"), "Sep-Nov 2025 (banks only)",
+                          "Dec 2025 - May 2026 (new lines + Ontario public service)")) %>%
+  group_by(window) %>%
+  summarise(att_log = mean(gap), att_percent = (exp(att_log) - 1) * 100)
+
+#Placebo p-value: is TTC's Sep-Nov gap bigger than the fake gaps of the donors?
+ttc_placebo <- map_dfr(c("TTC", donors), function(u) {
+  run_sc(ttc_wide, u, setdiff(donors, u), pre) %>%
+    filter(post, date <= as.Date("2025-11-01")) %>%
+    summarise(unit = u, gap_sep_nov = mean(gap))
+})
+ttc_gap <- ttc_placebo$gap_sep_nov[ttc_placebo$unit == "TTC"]
+mean(abs(ttc_placebo$gap_sep_nov) >= abs(ttc_gap))   #p-value (smallest possible is 1/9)
+```
+
+```{r}
+#Part V: Social cost paid by Ontarians
+mx_trips_millions <- 71.8       #GO Transit + UP Express trips (p.16)
+mx_operating_cost <- 2064.3     #total operating expense, $ millions (p.15)
+mx_revenue <- 770.7             #total revenue (fares + other), $ millions (p.15)
+mx_subsidy <- 1288.9            #operating subsidy requirement, $ millions (p.15)
+
+#Per-trip figures (nominal dollars of fiscal 2024-25)
+cost_per_trip <- mx_operating_cost / mx_trips_millions
+revenue_per_trip <- mx_revenue / mx_trips_millions
+subsidy_per_trip <- mx_subsidy / mx_trips_millions
+c(cost_per_trip = cost_per_trip, revenue_per_trip = revenue_per_trip, subsidy_per_trip = subsidy_per_trip)
+
+#Convert the subsidy to post-period dollars (Sep 2025 - May 2026) using Toronto CPI from file 2
+cpi <- read_csv("2_cpi_by_city_monthly.csv") %>%
+  filter(city == "Toronto") %>%
+  mutate(date = ym(month))
+
+cpi_fy2425 <- cpi %>% filter(date >= as.Date("2024-04-01"), date <= as.Date("2025-03-01")) %>% pull(cpi_all_items) %>% mean()
+cpi_post <- cpi %>% filter(date >= as.Date("2025-09-01"), date <= as.Date("2026-05-01")) %>% pull(cpi_all_items) %>% mean()
+
+subsidy_per_trip_real <- subsidy_per_trip * cpi_post / cpi_fy2425
+subsidy_per_trip_real
+
+#Counterfactual GO trips per month in the post-period (what synthetic GO says would have happened without RTO), in thousands
+baseline_trips <- sc_results %>%
+  filter(post == 1) %>%
+  summarise(mean(exp(synthetic))) %>%
+  pull()
+
+#Three effect sizes: no effect (our estimate is not significant), main estimate, largest robustness estimate
+effects <- tibble(
+  scenario = c("Low: no detectable effect", "Main estimate", "High: largest robustness estimate"),
+  effect_log = c(0,
+                 att_table %>% filter(str_detect(window, "All post")) %>% pull(att_log),
+                 max(robustness_table$gap_all_post))
+)
+
+#Extra trips and extra subsidy (thousands of trips -> dollars)
+social_cost <- effects %>%
+  mutate(effect_percent = (exp(effect_log) - 1) * 100,
+         extra_trips_per_month = baseline_trips * 1000 * (exp(effect_log) - 1),
+         extra_subsidy_per_month = extra_trips_per_month * subsidy_per_trip_real,
+         extra_subsidy_post_period = extra_subsidy_per_month * 9,    #Sep 2025 - May 2026
+         extra_subsidy_per_year = extra_subsidy_per_month * 12)
+social_cost %>%
+  mutate(across(starts_with("extra_subsidy"), ~ round(.x / 1e6, 1))) %>%   #show $ in millions
+  select(scenario, effect_percent, extra_trips_per_month, extra_subsidy_per_month, extra_subsidy_post_period, extra_subsidy_per_year)
+
+#Put the yearly upper bound in context: share of Metrolinx's total yearly subsidy
+max(social_cost$extra_subsidy_per_year) / (mx_subsidy * 1e6 * cpi_post / cpi_fy2425) * 100
+
+#Context from file 8: did office attendance rise even though ridership barely moved?
+occupancy <- read_csv("8_toronto_downtown_office_occupancy_srra.csv") %>%
+  mutate(period = if_else(ymd(edition_date) < as.Date("2025-09-15"), "Before bank mandates", "After bank mandates"))
+
+occupancy %>%
+  group_by(period) %>%
+  summarise(avg_occupancy_pct = mean(avg_weekly_occupancy_pct))
+
+occupancy %>%
+  ggplot(aes(ymd(edition_date), avg_weekly_occupancy_pct)) +
+  geom_line() + geom_point() +
+  geom_vline(xintercept = as.Date("2025-09-15")) +
+  labs(x = NULL, y = "Office occupancy (% of pre-COVID)", title = "Downtown Toronto office attendance (SRRA)")
+```
